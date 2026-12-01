@@ -198,6 +198,15 @@ model Post {
   createdAt   DateTime @default(now())
 }
 
+model MediaAsset {
+  id        String   @id @default(cuid())
+  filename  String
+  mimeType  String
+  bytes     Bytes
+  size      Int
+  createdAt DateTime @default(now())
+}
+
 model SocialUpdate {
   id        String  @id @default(cuid())
   label     String

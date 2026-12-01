@@ -20,8 +20,8 @@ export type ContentRow = Record<string, unknown> & { id: string; sortOrder: numb
 type ContentApi = {
   findMany: (args: { orderBy: { sortOrder: "asc" } }) => Promise<ContentRow[]>;
   findUnique: (args: { where: { slug: string } | { id: string } }) => Promise<{ id: string } | null>;
-  create: (args: { data: Record<string, unknown> }) => Promise<unknown>;
-  update: (args: { where: { id: string }; data: Record<string, unknown> }) => Promise<unknown>;
+  create: (args: { data: Record<string, unknown> }) => Promise<{ id: string }>;
+  update: (args: { where: { id: string }; data: Record<string, unknown> }) => Promise<{ id: string }>;
   delete: (args: { where: { id: string } }) => Promise<unknown>;
 };
 

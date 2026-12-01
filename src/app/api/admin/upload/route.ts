@@ -3,6 +3,7 @@ import path from "path";
 import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/current-user";
+import { prisma, withDb } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -35,30 +36,37 @@ export async function POST(request: Request) {
 
   const filename = `${crypto.randomUUID()}.${rule.ext}`;
   const key = `uploads/${rule.folder}/${filename}`;
+  const contentType = file.type === "image/jpg" || file.type === "image/pjpeg" ? "image/jpeg" : file.type;
+  const buffer = Buffer.from(await file.arrayBuffer());
 
   try {
     if (process.env.BLOB_READ_WRITE_TOKEN) {
-      const blob = await put(key, file, {
+      const blob = await put(key, buffer, {
         access: "public",
         token: process.env.BLOB_READ_WRITE_TOKEN,
-        contentType: file.type === "image/jpg" || file.type === "image/pjpeg" ? "image/jpeg" : file.type,
+        contentType,
       });
       return NextResponse.json({ url: blob.url });
     }
 
-    if (process.env.VERCEL) {
-      return NextResponse.json(
-        {
-          error:
-            "Image upload needs Vercel Blob on this host. Add BLOB_READ_WRITE_TOKEN in Vercel, or paste an image URL instead.",
-        },
-        { status: 500 },
+    // Persist in the database so uploads work on Vercel without Blob storage.
+    if (process.env.VERCEL || rule.folder === "images") {
+      const asset = await withDb(() =>
+        prisma.mediaAsset.create({
+          data: {
+            filename,
+            mimeType: contentType,
+            bytes: buffer,
+            size: buffer.length,
+          },
+        }),
       );
+      return NextResponse.json({ url: `/api/media/${asset.id}` });
     }
 
     const directory = path.join(process.cwd(), "public", "uploads", rule.folder);
     await mkdir(directory, { recursive: true });
-    await writeFile(path.join(directory, filename), Buffer.from(await file.arrayBuffer()));
+    await writeFile(path.join(directory, filename), buffer);
     return NextResponse.json({ url: `/uploads/${rule.folder}/${filename}` });
   } catch (error) {
     console.error(error);

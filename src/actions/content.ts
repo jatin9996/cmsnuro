@@ -5,11 +5,12 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/current-user";
 import { getResource } from "@/lib/admin/resources";
 import { contentDelegate, type ContentModel } from "@/lib/delegate";
+import { excerptFromContent } from "@/lib/excerpt";
 import { settingsSchema } from "@/lib/validators";
 import { schemaFor } from "@/lib/validators";
 import { slugify } from "@/lib/utils";
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
 
 const SLUG_MODELS = new Set<ContentModel>(["condition", "video", "post", "page"]);
 
@@ -65,6 +66,19 @@ export async function saveResource(resource: string, input: unknown): Promise<Ac
   const data: Record<string, unknown> = { ...parsed.data };
   delete data.id;
 
+  if (config.model === "post") {
+    const title = String(data.title || "").trim() || "Untitled draft";
+    data.title = title;
+    const content = String(data.content || "").trim() || "<p></p>";
+    data.content = content;
+    const excerpt = String(data.excerpt || "").trim() || excerptFromContent(content) || title.slice(0, 280);
+    data.excerpt = excerpt.slice(0, 300);
+    data.coverImage = String(data.coverImage || "").trim();
+    if (data.published && !data.coverImage) {
+      return { ok: false, error: "Add a cover image before publishing." };
+    }
+  }
+
   if (config.hasSlug) {
     data.slug = await uniqueSlug(config.model, String(data.slug || data.title || "page"), id);
   }
@@ -96,16 +110,20 @@ export async function saveResource(resource: string, input: unknown): Promise<Ac
 
   try {
     const delegate = contentDelegate(config.model);
-    if (id) await delegate.update({ where: { id }, data });
-    else await delegate.create({ data });
+    if (id) {
+      await delegate.update({ where: { id }, data });
+      await ensurePageMeta(config.model, data);
+      refresh();
+      return { ok: true, id };
+    }
+    const created = (await delegate.create({ data })) as { id?: string };
     await ensurePageMeta(config.model, data);
+    refresh();
+    return { ok: true, id: created?.id };
   } catch (error) {
     console.error(error);
     return { ok: false, error: "Could not save that item. Check for a duplicate address." };
   }
-
-  refresh();
-  return { ok: true };
 }
 
 export async function deleteResource(resource: string, id: string): Promise<ActionResult> {

@@ -130,8 +130,8 @@ export function MediaImage({
   return (
     <div className={cn(fill ? "absolute inset-0" : "relative", "overflow-hidden bg-[#d5e1ea]", className)}>
       {src ? (
-        src.startsWith("http") ? (
-          // Remote posters, such as a YouTube thumbnail, are not passed through the image optimiser.
+        src.startsWith("http") || src.startsWith("/api/media/") ? (
+          // Remote posters / DB-backed uploads are not passed through the image optimiser.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition }} />
         ) : (

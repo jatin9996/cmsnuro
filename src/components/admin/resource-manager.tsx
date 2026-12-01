@@ -2,7 +2,7 @@
 
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteResource, moveResource, saveResource } from "@/actions/content";
 import { BlogEditor } from "@/components/admin/blog-editor";
 import { MediaField } from "@/components/admin/media-field";
@@ -61,9 +61,21 @@ export function ResourceManager({
   const [values, setValues] = useState<Record<string, string | number | boolean>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [autosaveNote, setAutosaveNote] = useState("");
   const [pending, startTransition] = useTransition();
   const hasPublish = fields.some((field) => field.name === "published" && field.type === "checkbox");
   const isBlog = resource === "blog";
+  const valuesRef = useRef(values);
+  const editingIdRef = useRef(editingId);
+  const autosaveToken = useRef(0);
+
+  useEffect(() => {
+    valuesRef.current = values;
+  }, [values]);
+
+  useEffect(() => {
+    editingIdRef.current = editingId;
+  }, [editingId]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -71,17 +83,55 @@ export function ResourceManager({
     return items.filter((item) => JSON.stringify(item).toLowerCase().includes(needle));
   }, [items, query]);
 
+  useEffect(() => {
+    if (!isBlog || !open) return;
+    if (values.published) {
+      setAutosaveNote("");
+      return;
+    }
+    const titleText = String(values.title || "").trim();
+    const contentText = String(values.content || "").replace(/<[^>]+>/g, " ").trim();
+    if (!titleText && !contentText) return;
+
+    const token = ++autosaveToken.current;
+    setAutosaveNote("Saving draft…");
+    const timer = window.setTimeout(async () => {
+      const payload = {
+        ...valuesRef.current,
+        published: false,
+        ...(editingIdRef.current ? { id: editingIdRef.current } : {}),
+      };
+      const result = await saveResource(resource, payload);
+      if (token !== autosaveToken.current) return;
+      if (!result.ok) {
+        setAutosaveNote(result.error);
+        return;
+      }
+      if (result.id && !editingIdRef.current) {
+        setEditingId(result.id);
+        editingIdRef.current = result.id;
+      }
+      setAutosaveNote(`Draft autosaved ${new Date().toLocaleTimeString()}`);
+    }, 2500);
+
+    return () => window.clearTimeout(timer);
+  }, [values, isBlog, open, resource]);
+
   function startCreate() {
     setEditingId(null);
+    editingIdRef.current = null;
     setValues(blankValues(fields, defaults, items.length));
     setError("");
+    setAutosaveNote("");
     setOpen(true);
   }
 
   function startEdit(row: Row) {
     setEditingId(row.id);
+    editingIdRef.current = row.id;
     setValues(valuesFrom(row, fields));
     setError("");
+    setAutosaveNote("");
     setOpen(true);
   }
 
@@ -89,24 +139,31 @@ export function ResourceManager({
     setValues((current) => ({ ...current, [name]: value }));
   }
 
-  function save(options?: { published?: boolean }) {
+  function save(options?: { published?: boolean; keepOpen?: boolean }) {
     setError("");
+    const nextPublished = typeof options?.published === "boolean" ? options.published : Boolean(values.published);
     const payload = {
       ...values,
-      ...(typeof options?.published === "boolean" ? { published: options.published } : {}),
+      published: nextPublished,
       ...(editingId ? { id: editingId } : {}),
     };
-    if (typeof options?.published === "boolean") {
-      setValues((current) => ({ ...current, published: options.published as boolean }));
-    }
+    setValues((current) => ({ ...current, published: nextPublished }));
     startTransition(async () => {
       const result = await saveResource(resource, payload);
       if (!result.ok) {
         setError(result.error);
         return;
       }
+      if (result.id) {
+        setEditingId(result.id);
+        editingIdRef.current = result.id;
+      }
+      if (options?.keepOpen) {
+        setNotice(nextPublished ? "Published." : "Draft saved.");
+        return;
+      }
       setOpen(false);
-      setNotice(options?.published === false ? "Saved as draft." : options?.published === true ? "Published." : "Saved.");
+      setNotice(nextPublished ? "Published." : options?.published === false ? "Saved as draft." : "Saved.");
       router.refresh();
     });
   }
@@ -189,14 +246,24 @@ export function ResourceManager({
 
       {open ? (
         <div className="fixed inset-0 z-50 flex justify-end bg-navy/40">
-          <button className="absolute inset-0" aria-label="Close editor" onClick={() => setOpen(false)} />
+          <button className="absolute inset-0" aria-label="Close editor" onClick={() => { setOpen(false); router.refresh(); }} />
           <div className={`relative z-10 h-full w-full overflow-y-auto bg-white p-4 pb-10 shadow-2xl sm:p-6 ${isBlog ? "max-w-4xl" : "max-w-2xl"}`}>
-            <h2 className="text-xl font-semibold text-navy">{editingId ? "Edit" : "Add"} {title.toLowerCase()}</h2>
-            {isBlog ? (
-              <p className="mt-1 text-sm text-muted">
-                Write like WordPress in the visual editor. New posts start as drafts — use <span className="font-semibold">Save draft</span> or <span className="font-semibold">Publish</span>.
-              </p>
-            ) : null}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold text-navy">{editingId ? "Edit" : "Add"} {title.toLowerCase()}</h2>
+                {isBlog ? (
+                  <p className="mt-1 text-sm text-muted">
+                    Drafts autosave while you write. Publish only when the article is ready.
+                  </p>
+                ) : null}
+              </div>
+              {isBlog ? (
+                <p className={`rounded-full px-3 py-1 text-xs font-semibold ${values.published ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+                  {values.published ? "Live" : "Draft"}
+                  {autosaveNote ? ` · ${autosaveNote}` : ""}
+                </p>
+              ) : null}
+            </div>
             <div className="mt-5 grid gap-4">
               {fields.map((field) => {
                 const value = values[field.name];
@@ -213,13 +280,7 @@ export function ResourceManager({
                   );
                 }
                 if (field.type === "checkbox") {
-                  if (isBlog && field.name === "published") {
-                    return (
-                      <p key={field.name} className="rounded-xl bg-canvas px-3 py-2 text-sm text-muted">
-                        Status: <span className="font-semibold text-navy">{value ? "Live" : "Draft"}</span>
-                      </p>
-                    );
-                  }
+                  if (isBlog && field.name === "published") return null;
                   return (
                     <label key={field.name} className="flex items-center gap-2 text-sm font-medium text-navy">
                       <input type="checkbox" checked={Boolean(value)} onChange={(event) => setValue(field.name, event.target.checked)} />
@@ -303,7 +364,7 @@ export function ResourceManager({
                   {pending ? "Saving…" : "Save"}
                 </button>
               )}
-              <button type="button" onClick={() => setOpen(false)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-navy">
+              <button type="button" onClick={() => { setOpen(false); router.refresh(); }} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-navy">
                 Cancel
               </button>
             </div>
