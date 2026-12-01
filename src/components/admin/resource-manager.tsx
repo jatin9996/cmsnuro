@@ -4,7 +4,9 @@ import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { deleteResource, moveResource, saveResource } from "@/actions/content";
+import { BlogEditor } from "@/components/admin/blog-editor";
 import { MediaField } from "@/components/admin/media-field";
+import { ProseEditor } from "@/components/admin/prose-editor";
 import type { Field, ResourceConfig } from "@/lib/admin/resources";
 import { fieldClass } from "@/components/public/ui";
 import { todayISO } from "@/lib/utils";
@@ -60,6 +62,8 @@ export function ResourceManager({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, startTransition] = useTransition();
+  const hasPublish = fields.some((field) => field.name === "published" && field.type === "checkbox");
+  const isBlog = resource === "blog";
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -85,16 +89,24 @@ export function ResourceManager({
     setValues((current) => ({ ...current, [name]: value }));
   }
 
-  function save() {
+  function save(options?: { published?: boolean }) {
     setError("");
+    const payload = {
+      ...values,
+      ...(typeof options?.published === "boolean" ? { published: options.published } : {}),
+      ...(editingId ? { id: editingId } : {}),
+    };
+    if (typeof options?.published === "boolean") {
+      setValues((current) => ({ ...current, published: options.published as boolean }));
+    }
     startTransition(async () => {
-      const result = await saveResource(resource, editingId ? { ...values, id: editingId } : values);
+      const result = await saveResource(resource, payload);
       if (!result.ok) {
         setError(result.error);
         return;
       }
       setOpen(false);
-      setNotice("Saved.");
+      setNotice(options?.published === false ? "Saved as draft." : options?.published === true ? "Published." : "Saved.");
       router.refresh();
     });
   }
@@ -134,8 +146,8 @@ export function ResourceManager({
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={value} alt="" className="h-10 w-10 rounded-lg object-cover" />
                       ) : column.kind === "bool" ? (
-                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${value ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
-                          {value ? "Yes" : "No"}
+                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${value ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+                          {column.key === "published" ? (value ? "Live" : "Draft") : value ? "Yes" : "No"}
                         </span>
                       ) : (
                         <span className="line-clamp-2">{String(value ?? "")}</span>
@@ -178,8 +190,13 @@ export function ResourceManager({
       {open ? (
         <div className="fixed inset-0 z-50 flex justify-end bg-navy/40">
           <button className="absolute inset-0" aria-label="Close editor" onClick={() => setOpen(false)} />
-          <div className="relative z-10 h-full w-full max-w-2xl overflow-y-auto bg-white p-4 pb-10 shadow-2xl sm:p-6">
+          <div className={`relative z-10 h-full w-full overflow-y-auto bg-white p-4 pb-10 shadow-2xl sm:p-6 ${isBlog ? "max-w-4xl" : "max-w-2xl"}`}>
             <h2 className="text-xl font-semibold text-navy">{editingId ? "Edit" : "Add"} {title.toLowerCase()}</h2>
+            {isBlog ? (
+              <p className="mt-1 text-sm text-muted">
+                Write like WordPress in the visual editor. New posts start as drafts — use <span className="font-semibold">Save draft</span> or <span className="font-semibold">Publish</span>.
+              </p>
+            ) : null}
             <div className="mt-5 grid gap-4">
               {fields.map((field) => {
                 const value = values[field.name];
@@ -196,6 +213,13 @@ export function ResourceManager({
                   );
                 }
                 if (field.type === "checkbox") {
+                  if (isBlog && field.name === "published") {
+                    return (
+                      <p key={field.name} className="rounded-xl bg-canvas px-3 py-2 text-sm text-muted">
+                        Status: <span className="font-semibold text-navy">{value ? "Live" : "Draft"}</span>
+                      </p>
+                    );
+                  }
                   return (
                     <label key={field.name} className="flex items-center gap-2 text-sm font-medium text-navy">
                       <input type="checkbox" checked={Boolean(value)} onChange={(event) => setValue(field.name, event.target.checked)} />
@@ -214,6 +238,29 @@ export function ResourceManager({
                         ))}
                       </select>
                     </label>
+                  );
+                }
+                if (field.type === "textarea" && field.editor === "blog") {
+                  return (
+                    <BlogEditor
+                      key={field.name}
+                      label={field.label}
+                      value={String(value ?? "")}
+                      help={field.help}
+                      onChange={(next) => setValue(field.name, next)}
+                    />
+                  );
+                }
+                if (field.type === "textarea" && field.editor === "prose") {
+                  return (
+                    <ProseEditor
+                      key={field.name}
+                      label={field.label}
+                      value={String(value ?? "")}
+                      rows={field.rows ?? 8}
+                      help={field.help}
+                      onChange={(next) => setValue(field.name, next)}
+                    />
                   );
                 }
                 if (field.type === "textarea") {
@@ -241,10 +288,21 @@ export function ResourceManager({
               })}
             </div>
             {error ? <p className="mt-4 text-sm font-medium text-red-700">{error}</p> : null}
-            <div className="mt-6 flex gap-2">
-              <button type="button" onClick={save} disabled={pending} className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-                {pending ? "Saving…" : "Save"}
-              </button>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {isBlog && hasPublish ? (
+                <>
+                  <button type="button" onClick={() => save({ published: false })} disabled={pending} className="rounded-xl bg-canvas px-4 py-2.5 text-sm font-semibold text-navy ring-1 ring-navy/10 disabled:opacity-60">
+                    {pending ? "Saving…" : "Save draft"}
+                  </button>
+                  <button type="button" onClick={() => save({ published: true })} disabled={pending} className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+                    {pending ? "Publishing…" : "Publish"}
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => save()} disabled={pending} className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+                  {pending ? "Saving…" : "Save"}
+                </button>
+              )}
               <button type="button" onClick={() => setOpen(false)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-navy">
                 Cancel
               </button>

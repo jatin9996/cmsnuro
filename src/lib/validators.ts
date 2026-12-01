@@ -20,7 +20,9 @@ export function schemaFor(fields: Field[]) {
       shape[field.name] = field.required ? date : date.or(z.literal("")).default("");
       continue;
     }
-    const max = field.max ?? (field.type === "textarea" ? 20000 : 500);
+    const max =
+      field.max ??
+      (field.type === "textarea" ? 20000 : field.type === "image" || field.type === "video" ? 2000 : 500);
     const text = z.string().trim().max(max, `${field.label} is too long.`);
     shape[field.name] = field.required ? text.min(1, `${field.label} is required.`) : text.optional().default("");
   }

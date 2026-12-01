@@ -64,7 +64,7 @@ export function MediaField({
         {uploading ? "Uploading…" : kind === "image" ? "Upload image" : "Upload MP4 or WEBM"}
         <input
           type="file"
-          accept={kind === "image" ? "image/jpeg,image/png,image/webp" : "video/mp4,video/webm"}
+          accept={kind === "image" ? "image/jpeg,image/jpg,image/png,image/webp" : "video/mp4,video/webm"}
           className="sr-only"
           disabled={uploading}
           onChange={(event) => {

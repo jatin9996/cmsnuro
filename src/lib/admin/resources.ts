@@ -13,6 +13,7 @@ export type Field = {
   placeholder?: string;
   help?: string;
   max?: number;
+  editor?: "prose" | "blog";
 };
 
 export type Column = {
@@ -42,7 +43,10 @@ const sortOrder: Field = {
 };
 const iconField: Field = { name: "icon", label: "Icon", type: "select", options: ICON_OPTIONS, required: true };
 
-const proseHelp = "Separate paragraphs with a blank line. Use ## for a heading and - for a bullet. Wrap **bold** words in double asterisks.";
+const proseHelp =
+  "Use the toolbar for Bold, Link, Image, and Table. Separate paragraphs with a blank line. Use ## for a heading and - for a bullet.";
+const blogEditorHelp =
+  "Write visually like WordPress: headings, bold/italic, lists, links, images, tables, and YouTube embeds. Draft stays private until you publish.";
 const seoFields: Field[] = [
   { name: "seoTitle", label: "Search title", type: "text", max: 160, help: "Shown in Google. Leave blank to use the page title." },
   { name: "seoDescription", label: "Search description", type: "textarea", rows: 3, max: 320, help: "Leave blank to use the summary or excerpt." },
@@ -188,9 +192,9 @@ export const resources: ResourceConfig[] = [
       { name: "slug", label: "Page address", type: "text", placeholder: "brain-tumors", help: "Leave blank to create it from the title.", max: 80 },
       { name: "summary", label: "Short summary", type: "text", required: true, max: 140 },
       ...seoFields,
-      { name: "description", label: "Overview", type: "textarea", rows: 8, max: 8000, help: proseHelp },
-      { name: "symptoms", label: "When to seek care", type: "textarea", rows: 6, max: 4000, help: proseHelp },
-      { name: "treatment", label: "How care is planned", type: "textarea", rows: 6, max: 4000, help: proseHelp },
+      { name: "description", label: "Overview", type: "textarea", rows: 8, max: 8000, help: proseHelp, editor: "prose" },
+      { name: "symptoms", label: "When to seek care", type: "textarea", rows: 6, max: 4000, help: proseHelp, editor: "prose" },
+      { name: "treatment", label: "How care is planned", type: "textarea", rows: 6, max: 4000, help: proseHelp, editor: "prose" },
       iconField,
       { name: "image", label: "Image", type: "image" },
       sortOrder,
@@ -214,7 +218,7 @@ export const resources: ResourceConfig[] = [
       { name: "name", label: "Name", type: "text", required: true, max: 80 },
       { name: "condition", label: "Condition", type: "text", required: true, max: 80 },
       { name: "quote", label: "Short quote", type: "textarea", required: true, rows: 3, max: 400 },
-      { name: "story", label: "Full story", type: "textarea", rows: 8, max: 5000, help: proseHelp },
+      { name: "story", label: "Full story", type: "textarea", rows: 8, max: 5000, help: proseHelp, editor: "prose" },
       { name: "image", label: "Photograph", type: "image", required: true },
       { name: "videoUrl", label: "Video link or file", type: "video", help: "Paste a YouTube or Vimeo link, or upload an MP4." },
       { name: "featured", label: "Show on the homepage", type: "checkbox" },
@@ -335,7 +339,7 @@ export const resources: ResourceConfig[] = [
     description: "Health articles. Keep them educational, and do not promise an outcome.",
     icon: "FileText",
     hasSlug: true,
-    defaults: { category: "Brain", author: "Dr. Kairav Shah" },
+    defaults: { category: "Brain", author: "Dr. Kairav Shah", published: false },
     columns: [
       { key: "coverImage", label: "Cover", kind: "image" },
       { key: "title", label: "Title" },
@@ -347,8 +351,17 @@ export const resources: ResourceConfig[] = [
       { name: "slug", label: "Page address", type: "text", max: 80, help: "Leave blank to create it from the title." },
       { name: "excerpt", label: "Excerpt", type: "textarea", required: true, rows: 3, max: 300 },
       ...seoFields,
-      { name: "content", label: "Article", type: "textarea", required: true, rows: 14, max: 120000, help: proseHelp },
-      { name: "coverImage", label: "Cover image", type: "image", required: true },
+      {
+        name: "content",
+        label: "Article",
+        type: "textarea",
+        required: true,
+        rows: 16,
+        max: 120000,
+        help: blogEditorHelp,
+        editor: "blog",
+      },
+      { name: "coverImage", label: "Cover image", type: "image", required: true, max: 2000 },
       {
         name: "category",
         label: "Category",
@@ -359,7 +372,7 @@ export const resources: ResourceConfig[] = [
       { name: "author", label: "Author", type: "text", max: 80 },
       { name: "publishedOn", label: "Publish date", type: "date", required: true },
       sortOrder,
-      published,
+      { ...published, label: "Published (live on website)" },
     ],
   },
   {
@@ -405,7 +418,7 @@ export const resources: ResourceConfig[] = [
       },
       { name: "excerpt", label: "Intro", type: "textarea", rows: 3, max: 300 },
       ...seoFields,
-      { name: "content", label: "Content", type: "textarea", required: true, rows: 14, max: 20000, help: proseHelp },
+      { name: "content", label: "Content", type: "textarea", required: true, rows: 14, max: 20000, help: proseHelp, editor: "prose" },
       sortOrder,
       published,
     ],
