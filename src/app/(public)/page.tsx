@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { HomeView } from "@/components/public/home-view";
 import { metadataFor, resolvePageMeta } from "@/lib/page-meta";
 import { getHomeData } from "@/lib/queries";
@@ -17,6 +18,6 @@ export function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   const [data, meta] = await Promise.all([getHomeData(), resolvePageMeta("/", homeFallback)]);
-  if (!data) return null;
+  if (!data) notFound();
   return <HomeView data={data} heading={{ h1: meta.h1, h2: meta.h2 }} />;
 }

@@ -11,12 +11,13 @@ import { treatmentMedicalWebPageSchema } from "@/lib/schema";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const condition = await getCondition(slug);
+  if (!condition) return { title: "Not found", robots: { index: false, follow: false } };
   return metadataFor(`/treatments/${slug}`, {
-    title: condition?.seoTitle || (condition ? `${condition.title} | Dr. Kairav Shah, Ahmedabad` : "Treatment"),
-    description: condition?.seoDescription || condition?.summary || "",
-    keywords: condition ? `${condition.title}, neurosurgeon Ahmedabad, NEUROKALP, Dr. Kairav Shah` : "",
-    h1: condition?.title || "Treatment",
-    h2: condition?.summary || "How this condition is assessed",
+    title: condition.seoTitle || `${condition.title} | Dr. Kairav Shah, Ahmedabad`,
+    description: condition.seoDescription || condition.summary || "",
+    keywords: `${condition.title}, neurosurgeon Ahmedabad, NEUROKALP, Dr. Kairav Shah`,
+    h1: condition.title,
+    h2: condition.summary || "How this condition is assessed",
   });
 }
 

@@ -18,8 +18,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     h1: post?.title || "Article",
     h2: post?.excerpt || "A note for patients and families",
   };
+  if (!post) return { title: "Not found", robots: { index: false, follow: false } };
   const meta = await metadataFor(`/blog/${slug}`, fallback);
-  if (!post?.coverImage) return meta;
+  if (!post.coverImage) return meta;
   return { ...meta, openGraph: { ...((meta.openGraph as object) || {}), images: [{ url: post.coverImage }] } };
 }
 

@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
       { source: "/treatments/spine-tumours", destination: "/treatments/spine-tumor", permanent: true },
     ];
   },
+
   async headers() {
     return [
       {

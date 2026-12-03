@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { BookForm } from "@/components/public/forms";
 import { JsonLd } from "@/components/public/json-ld";
 import { Container, PageHero } from "@/components/public/ui";
@@ -27,7 +28,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
     prisma.condition.findMany({ where: { published: true }, orderBy: { sortOrder: "asc" }, select: { title: true } }),
     resolvePageMeta("/book", bookFallback),
   ]);
-  if (!settings) return null;
+  if (!settings) notFound();
   const hours = describeHours(settings);
   const concerns = ["General consultation", ...conditions.map((item) => item.title), "Other"];
   return (

@@ -18,6 +18,7 @@ const staticPaths = [
   "/book",
   "/privacy",
   "/terms",
+  "/site-map",
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

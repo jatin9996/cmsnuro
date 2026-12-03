@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
 import { BusinessCard } from "@/components/public/business-card";
 import { ContactForm } from "@/components/public/forms";
@@ -23,7 +24,7 @@ export function generateMetadata(): Promise<Metadata> {
 
 export default async function ContactPage() {
   const [settings, meta] = await Promise.all([getSettings(), resolvePageMeta("/contact", contactFallback)]);
-  if (!settings) return null;
+  if (!settings) notFound();
   const hours = describeHours(settings);
   return (
     <Container className="space-y-6 py-6 sm:py-8">

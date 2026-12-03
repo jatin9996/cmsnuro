@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { RichText } from "@/components/public/rich-text";
@@ -30,7 +31,7 @@ export default async function AboutPage() {
     prisma.condition.findMany({ where: { published: true }, orderBy: { sortOrder: "asc" } }),
     resolvePageMeta("/about", aboutFallback),
   ]);
-  if (!settings) return null;
+  if (!settings) notFound();
 
   return (
     <Container className="space-y-6 py-6 sm:py-8">

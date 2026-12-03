@@ -10,11 +10,31 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   }
 
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: ["/admin", "/api/", "/item", "/?item", "/?"],
-    },
+    rules: [
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: [
+          "/admin",
+          "/admin/",
+          "/api/",
+          "/item",
+          "/item/",
+          "/*?*item",
+          "/*?item",
+          "/wp-admin",
+          "/wp-login.php",
+          "/wp-content/",
+          "/wp-includes/",
+          "/xmlrpc.php",
+          "/feed",
+          "/feed/",
+          "/category/",
+          "/tag/",
+          "/author/",
+        ],
+      },
+    ],
     sitemap: `${base}/sitemap.xml`,
   };
 }
